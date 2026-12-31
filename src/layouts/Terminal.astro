@@ -2,7 +2,7 @@
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght-italic.css';
 import '../styles/terminal.css';
-import { DESCRIPTION, TABS, USER } from '../site';
+import { DESCRIPTION, NAME, TABS, USER } from '../site';
 import { type Path, get, ps1, toPath, windowTitle } from '../lib/shell';
 import { buildTree } from '../lib/tree';
 
@@ -26,7 +26,13 @@ const fullTitle = title ? `${title} — ${USER}` : USER;
     {path && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
     {path && <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site)} />}
     <meta property="og:type" content="website" />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:title" content={title ? `${title} — ${NAME}` : NAME} />
+    <meta property="og:site_name" content={NAME} />
+    <meta property="og:image" content={new URL('/og.jpg', Astro.site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`A Mac terminal running ./whoami: ${NAME}, programmer and musician from Argentina`} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:description" content={description} />
     <meta name="theme-color" content="#3a3a3c" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

@@ -1,6 +1,7 @@
 export const USER = 'aenima';
+export const NAME = 'Nicolas Rebagliati';
 export const HOST = 'mac';
-export const DESCRIPTION = 'Personal site of aenima: bio, open source projects and music gear.';
+export const DESCRIPTION = 'Programmer and musician from Argentina. Open source projects, music gear and vinyl records.';
 
 /** Pestañas: etiqueta y ruta dentro de content/. */
 export const TABS: [label: string, path: string][] = [
