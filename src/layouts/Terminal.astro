@@ -1,0 +1,61 @@
+---
+import '../styles/terminal.css';
+import { DESCRIPTION, TABS, USER } from '../site';
+import { type Path, get, ps1, toPath, windowTitle } from '../lib/shell';
+import { buildTree } from '../lib/tree';
+
+interface Props { title?: string; description?: string; path?: Path; cwd?: Path; command: string; motd?: boolean }
+const { title, description = DESCRIPTION, path, cwd = [], command, motd = false } = Astro.props;
+const root = await buildTree();
+const tabs = TABS.map(([label, id]) => {
+  const node = get(root, toPath(id));
+  if (!node) throw new Error(`TABS apunta a "${id}", que no existe en content/`);
+  return { label, id, href: node.href, current: !!path && (path[0] ?? '') === id };
+});
+const fullTitle = title ? `${title} — ${USER}` : USER;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta name="theme-color" content="#3a3a3c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      // Oculta la salida hasta que se tipee el comando. Sin JavaScript se ve todo directo.
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('booting');
+    </script>
+  </head>
+  <body>
+    <div class="window">
+      <header class="bar">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="title" id="title">{windowTitle(cwd)}</span>
+      </header>
+      <nav class="tabs" id="tabs" aria-label="Sections">
+        {tabs.map(t => <a href={t.href} data-path={t.id} aria-current={t.current ? 'page' : undefined}>{t.label}</a>)}
+      </nav>
+      <main class="screen" id="screen">
+        <div id="out" aria-live="polite">
+          {motd && <><div>Last login: Wed Dec 30 20:38:11 on ttys001</div>
+          <div class="dim">Click any name to open it<span class="js-only">, or type help</span>.</div></>}
+          <div class="echo"><span class="ps1">{ps1([])}</span><span class="cmd">{command}</span></div>
+          <div class="result" id="result"><slot /></div>
+        </div>
+        <form class="prompt" id="form">
+          <label class="ps1" id="ps1" for="input">{ps1(cwd)}</label>
+          <span class="field">
+            <input id="input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Command" />
+            <span class="cursor" id="cursor" aria-hidden="true"></span>
+          </span>
+        </form>
+      </main>
+    </div>
+    <script is:inline type="application/json" id="fs" set:html={JSON.stringify({ root, cwd }).replace(/</g, '\\u003c')} />
+    <script>import '../scripts/terminal';</script>
+  </body>
+</html>

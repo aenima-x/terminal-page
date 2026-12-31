@@ -1,0 +1,60 @@
+---
+import { Image } from 'astro:assets';
+import { getCollection, render } from 'astro:content';
+import Terminal from '../layouts/Terminal.astro';
+import { USER } from '../site';
+import { type Dir, type Path, commandFor, footer, get, lsLong } from '../lib/shell';
+import { buildTree } from '../lib/tree';
+
+export async function getStaticPaths() {
+  const root = await buildTree();
+  const files = new Map((await getCollection('files')).map(f => [f.id, f]));
+  const pages: { params: { path: string | undefined }; props: { root: Dir; path: Path; entry: ReturnType<typeof files.get> } }[] = [];
+  const walk = (dir: Dir, path: Path) => {
+    pages.push({ params: { path: path.join('/') || undefined }, props: { root, path, entry: undefined } });
+    for (const [name, n] of Object.entries(dir.children)) {
+      const p = [...path, name];
+      if (n.type === 'dir') walk(n, p);
+      else if (n.type === 'file') pages.push({ params: { path: n.href.slice(1, -1) }, props: { root, path: p, entry: files.get(p.join('/')) } });
+    }
+  };
+  walk(root, []);
+  return pages;
+}
+
+const { root, path, entry } = Astro.props;
+const { Content } = entry ? await render(entry) : { Content: null };
+const { title, description, specs, photos = [] } = entry?.data ?? {};
+const isHome = !path.length;
+---
+<Terminal
+  title={title ?? path.at(-1)}
+  description={description}
+  path={path}
+  cwd={entry ? [] : path}
+  command={commandFor(get(root, path)!, path, [])}
+  motd={isHome}
+>
+  {!entry && <Fragment set:html={lsLong(root, path, !isHome)} />}
+  {entry && Content && (
+    <article class="doc">
+      <h1 class:list={{ hidden: specs }}>{title}</h1>
+      {specs && (
+        <div class="fetch">
+          {photos.length > 0 && (
+            <div class="photos">
+              {photos.map((p, i) => <Image src={p.src} alt={p.alt} width={i ? 292 : 600} loading={i ? 'lazy' : 'eager'} />)}
+            </div>
+          )}
+          {!photos.length && import.meta.env.DEV && <div class="photos"><span class="ph">photos pending</span></div>}
+          <dl>
+            <div class="head" aria-hidden="true">{USER}@{path.at(-1)!.replace(/\.md$/, '')}</div>
+            {Object.entries(specs).map(([k, v]) => <><dt>{k}:</dt><dd>{v}</dd></>)}
+          </dl>
+        </div>
+      )}
+      <Content />
+    </article>
+    <Fragment set:html={footer(root, path)} />
+  )}
+</Terminal>

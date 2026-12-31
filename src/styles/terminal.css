@@ -1,0 +1,129 @@
+:root {
+  color-scheme: dark;
+  --bg: #0c0c0c; --fg: #f2f2f2; --dim: #9a9a9a; --dir: #7db0ff; --link: #e79bf0;
+  --key: #7fd992; --hover: #33415c; --bar: #3a3a3c; --bar-fg: #c9c9cc; --edge: #000;
+  --tab: #2a2a2c; --desk: #22303c;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--desk); color: var(--fg);
+  font: 14px/1.5 "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 24px;
+}
+.window {
+  width: min(920px, 100%); height: min(720px, 100%); flex: 0 1 auto; min-height: 0;
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 11px; background: var(--bg);
+  box-shadow: 0 0 0 1px var(--edge), 0 22px 60px rgb(0 0 0 / .42);
+}
+.bar {
+  flex: none; height: 38px; display: grid; grid-template-columns: 76px 1fr 76px;
+  align-items: center; background: var(--bar); color: var(--bar-fg);
+  font: 600 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+}
+.lights { display: flex; gap: 8px; padding-left: 14px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; }
+.lights i:nth-child(1) { background: #ff5f57; }
+.lights i:nth-child(2) { background: #febc2e; }
+.lights i:nth-child(3) { background: #28c840; }
+.title { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.tabs {
+  flex: none; display: flex; overflow-x: auto; scrollbar-width: none;
+  background: var(--tab); border-bottom: 1px solid var(--edge);
+  font: 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+}
+.tabs a {
+  flex: 1 0 auto; padding: 7px 16px; text-align: center; text-decoration: none;
+  color: var(--bar-fg); font-weight: 400; border-right: 1px solid var(--edge);
+}
+.tabs a:last-child { border-right: 0; }
+.tabs a:hover { background: #343436; }
+.tabs a:focus-visible { outline-offset: -2px; }
+.tabs a[aria-current] { background: var(--bar); color: #fff; font-weight: 600; }
+
+.screen { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 16px; position: relative; }
+.screen p { margin: 0 0 1em; max-width: 72ch; }
+.echo, .prompt { display: flex; gap: 1ch; }
+.ps1 { flex: none; white-space: pre; }
+.echo .cmd { overflow-wrap: anywhere; }
+.prompt input {
+  width: 100%; padding: 0; border: 0; outline: 0; background: none;
+  color: inherit; font: inherit; caret-color: transparent; display: block;
+}
+.field { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.cursor {
+  position: absolute; top: .1em; left: calc(var(--col, 0) * 1ch); width: 1ch; height: 1.3em;
+  border: 1px solid var(--dim); pointer-events: none;
+}
+input:focus + .cursor { border: 0; background: var(--dim); opacity: .75; }
+.out { overflow-wrap: anywhere; }
+.doc { padding: .5em 0 .25em; }
+.doc h1, .doc h2 { font: inherit; font-weight: 700; margin: 0 0 .5em; }
+.doc h1::before { content: "# "; color: var(--dim); }
+.doc h2::before { content: "## "; color: var(--dim); }
+.dim { color: var(--dim); }
+
+a { color: var(--link); text-underline-offset: 3px; }
+a.dir { color: var(--dir); font-weight: 700; }
+a.file { color: var(--fg); }
+a:hover { background: var(--hover); }
+a:focus-visible { outline: 2px solid var(--dir); outline-offset: 1px; }
+
+table { border-collapse: collapse; }
+td { padding: 0 1ch 0 0; white-space: nowrap; vertical-align: top; }
+td.num { text-align: right; }
+td.c-perm, td.c-owner, td.c-group { padding-right: 2ch; }
+td.name { padding-right: 0; }
+a { text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+a:hover { text-decoration-color: currentColor; }
+
+.fetch { display: flex; gap: 4ch; align-items: flex-start; flex-wrap: wrap; padding: .75em 0; }
+.photos { margin: 0; width: min(300px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.photos > * { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 3px; }
+.photos > :first-child { grid-column: 1 / -1; aspect-ratio: 4 / 5; }
+.ph { display: grid; place-items: center; border: 1px dashed var(--dim); color: var(--dim); text-align: center; }
+.fetch dl { margin: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 1ch; }
+.fetch dt { color: var(--key); font-weight: 700; }
+.fetch dd { margin: 0; }
+.fetch .head { grid-column: 1 / -1; border-bottom: 1px dashed var(--dim); margin-bottom: .4em; }
+
+
+
+.foot { display: flex; flex-wrap: wrap; gap: 0 3ch; color: var(--dim); margin-bottom: .5em; }
+
+@media (max-width: 680px) {
+  body { padding: 0; gap: 0; justify-content: flex-start; }
+  .window { flex: 1; height: auto; border-radius: 0; box-shadow: none; }
+  .tabs a { padding: 12px 14px; }
+  .foot { line-height: 2.2; }
+  .c-perm, .c-links, .c-owner, .c-group { display: none; }
+  td { line-height: 2.2; }
+  td.name { white-space: normal; }
+  .target { display: none; }
+  .prompt input { font-size: 16px; }
+}
+
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ls { display: flex; flex-wrap: wrap; gap: 0 3ch; }
+.doc ul, .doc ol { margin: 0 0 1em; padding-left: 3ch; }
+.photos img { height: auto; display: block; }
+
+/* Sin JavaScript no hay prompt para escribir. */
+html:not(.js) :is(.prompt input, .js-only) { display: none; }
+
+/* Arranque: la salida aparece cuando termina de tipearse el comando.
+   Si el script no llega a cargar, aparece sola a los 3 s. */
+@keyframes reveal { to { visibility: visible; } }
+.booting :is(.echo .cmd, .result, .prompt) { visibility: hidden; animation: reveal 0s 3s forwards; }
+.booting.typing .echo .cmd { visibility: visible; animation: none; }
+.booting.typing .echo .cmd::after {
+  content: ""; display: inline-block; width: 1ch; height: 1.3em; vertical-align: text-bottom;
+  background: var(--dim); opacity: .75;
+}
+.pre { white-space: pre-wrap; }
+.doc strong { color: var(--key); }
+/* Imágenes puestas dentro del texto de un .md */
+.doc p img { display: block; max-width: 100%; max-height: 520px; width: auto; height: auto; border-radius: 3px; }

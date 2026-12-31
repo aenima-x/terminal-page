@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aenima — -zsh</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0c0c0c; --fg: #f2f2f2; --dim: #9a9a9a; --dir: #7db0ff; --link: #e79bf0;
+    --key: #7fd992; --hover: #33415c; --bar: #3a3a3c; --bar-fg: #c9c9cc; --edge: #000;
+    --tab: #2a2a2c; --desk: #22303c;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--desk); color: var(--fg);
+    font: 14px/1.5 "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 24px;
+  }
+  .window {
+    width: min(920px, 100%); height: min(720px, 100%); flex: 0 1 auto; min-height: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+    border-radius: 11px; background: var(--bg);
+    box-shadow: 0 0 0 1px var(--edge), 0 22px 60px rgb(0 0 0 / .42);
+  }
+  .bar {
+    flex: none; height: 38px; display: grid; grid-template-columns: 76px 1fr 76px;
+    align-items: center; background: var(--bar); color: var(--bar-fg);
+    font: 600 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  }
+  .lights { display: flex; gap: 8px; padding-left: 14px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; }
+  .lights i:nth-child(1) { background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; }
+  .lights i:nth-child(3) { background: #28c840; }
+  .title { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .tabs {
+    flex: none; display: flex; overflow-x: auto; scrollbar-width: none;
+    background: var(--tab); border-bottom: 1px solid var(--edge);
+    font: 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  }
+  .tabs a {
+    flex: 1 0 auto; padding: 7px 16px; text-align: center; text-decoration: none;
+    color: var(--bar-fg); font-weight: 400; border-right: 1px solid var(--edge);
+  }
+  .tabs a:last-child { border-right: 0; }
+  .tabs a:hover { background: #343436; }
+  .tabs a:focus-visible { outline-offset: -2px; }
+  .tabs a[aria-current] { background: var(--bar); color: #fff; font-weight: 600; }
+
+  .screen { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 16px; position: relative; }
+  .screen p { margin: 0 0 1em; max-width: 72ch; }
+  .echo, .prompt { display: flex; gap: 1ch; }
+  .ps1 { flex: none; white-space: pre; }
+  .echo .cmd { overflow-wrap: anywhere; }
+  .prompt input {
+    width: 100%; padding: 0; border: 0; outline: 0; background: none;
+    color: inherit; font: inherit; caret-color: transparent; display: block;
+  }
+  .field { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+  .cursor {
+    position: absolute; top: .1em; left: calc(var(--col, 0) * 1ch); width: 1ch; height: 1.3em;
+    border: 1px solid var(--dim); pointer-events: none;
+  }
+  input:focus + .cursor { border: 0; background: var(--dim); opacity: .75; }
+  .out { overflow-wrap: anywhere; }
+  .doc { padding: .5em 0 .25em; }
+  .doc h1, .doc h2 { font: inherit; font-weight: 700; margin: 0 0 .5em; }
+  .doc h1::before { content: "# "; color: var(--dim); }
+  .doc h2::before { content: "## "; color: var(--dim); }
+  .dim { color: var(--dim); }
+
+  a { color: var(--link); text-underline-offset: 3px; }
+  a.dir { color: var(--dir); font-weight: 700; }
+  a.file { color: var(--fg); }
+  a:hover { background: var(--hover); }
+  a:focus-visible { outline: 2px solid var(--dir); outline-offset: 1px; }
+
+  table { border-collapse: collapse; }
+  td { padding: 0 1ch 0 0; white-space: nowrap; vertical-align: top; }
+  td.num { text-align: right; }
+  td.c-perm, td.c-owner, td.c-group { padding-right: 2ch; }
+  td.name { padding-right: 0; }
+  a { text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+  a:hover { text-decoration-color: currentColor; }
+
+  .fetch { display: flex; gap: 4ch; align-items: flex-start; flex-wrap: wrap; padding: .75em 0; }
+  .photos { margin: 0; width: min(300px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .photos > * { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 3px; }
+  .photos > :first-child { grid-column: 1 / -1; aspect-ratio: 4 / 5; }
+  .ph { display: grid; place-items: center; border: 1px dashed var(--dim); color: var(--dim); text-align: center; }
+  .fetch dl { margin: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 1ch; }
+  .fetch dt { color: var(--key); font-weight: 700; }
+  .fetch dd { margin: 0; }
+  .fetch .head { grid-column: 1 / -1; border-bottom: 1px dashed var(--dim); margin-bottom: .4em; }
+  .chain { margin: 0 0 1em; line-height: 1.8; }
+  .chain b { color: var(--key); }
+
+  .foot { display: flex; flex-wrap: wrap; gap: 0 3ch; color: var(--dim); margin-bottom: .5em; }
+
+  @media (max-width: 680px) {
+    body { padding: 0; gap: 0; justify-content: flex-start; }
+    .window { flex: 1; height: auto; border-radius: 0; box-shadow: none; }
+    .tabs a { padding: 12px 14px; }
+    .foot { line-height: 2.2; }
+    .c-perm, .c-links, .c-owner, .c-group { display: none; }
+    td { line-height: 2.2; }
+    td.name { white-space: normal; }
+    .target { display: none; }
+    .prompt input { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<main class="window">
+  <header class="bar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="title" id="title"></span>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <div class="screen" id="screen">
+    <div id="out" aria-live="polite"></div>
+    <form class="prompt" id="form">
+      <label class="ps1" id="ps1" for="input"></label>
+      <span class="field"><input id="input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Command"><span class="cursor" id="cursor" aria-hidden="true"></span></span>
+    </form>
+  </div>
+</main>
+
+<script>
+/* ---------- Contenido (TODO es de ejemplo) ---------- */
+const USER = 'aenima', HOST = 'mac';
+const file = (date, body) => ({ type: 'file', date, body });
+const dir  = (date, children) => ({ type: 'dir', date, children });
+const link = (date, url) => ({ type: 'link', date, url });
+
+// photos: rutas a imágenes reales; un nombre sin "/" se muestra como hueco a completar.
+const photo = (src, name) => src.includes('/')
+  ? `<img src="${src}" alt="${name}" loading="lazy">` : `<span class="ph">${src}</span>`;
+const guitar = (name, photos, specs, note) => `
+  <div class="fetch"><div class="photos">${photos.map(x => photo(x, name)).join('')}</div>
+  <dl><div class="head">${USER}@${name}</div>
+  ${Object.entries(specs).map(([k, v]) => `<dt>${k}:</dt><dd>${v}</dd>`).join('')}</dl></div>
+  <p>${note}</p>`;
+const SHOTS = ['full.jpg', 'body.jpg', 'headstock.jpg'];
+
+const FS = dir('Dec 30 20:38', {
+  'bio.md': file('Dec 30 20:38', `<div class="doc"><h1>Hi</h1>
+    <p>[Sample text] Your bio goes here: who you are, what you do, what you like about Unix and how long you have been playing guitar.</p>
+    <p>Two or three short paragraphs are enough. LinkedIn has the rest.</p></div>`),
+  'contact.md': file('Dec 28 11:02', `<div class="doc"><h1>Contact</h1>
+    <p>[Sample text] Email, social links, or whatever you want to make public.</p></div>`),
+  'gear': dir('Dec 21 18:40', {
+    'amps.md': file('Nov 14 09:15', `<div class="doc"><h1>Amps</h1><p>[Sample] Amps, with photos and specs.</p></div>`),
+    'pedalboard.md': file('Dec 21 18:40', `<div class="doc"><h1>Signal chain</h1>
+      <p class="chain"><b>guitar</b> | <b>tuner</b> | <b>overdrive</b> | <b>delay</b> | <b>reverb</b> &gt; <b>amp</b></p>
+      <p>[Sample] Each stage can link to its pedal.</p></div>`),
+    'studio.md': file('Oct 03 22:10', `<div class="doc"><h1>Studio</h1><p>[Sample] Interface, monitors, microphones, DAW.</p></div>`),
+  }),
+  'github': link('Dec 12 10:00', 'https://github.com/'),
+  'guitars': dir('Dec 24 16:20', {
+    'stratocaster.md': file('Dec 24 16:20', guitar('stratocaster', SHOTS,
+      { Model: 'Stratocaster', Year: '[year]', Body: '[wood]', Neck: '[wood]', Pickups: 'SSS', Strings: '[gauge]', Tuning: 'E standard' },
+      '[Sample] The story behind this guitar.')),
+    'telecaster.md': file('Nov 02 13:05', guitar('telecaster', SHOTS,
+      { Model: 'Telecaster', Year: '[year]', Body: '[wood]', Neck: '[wood]', Pickups: 'SS', Strings: '[gauge]', Tuning: 'Drop D' },
+      '[Sample] Another story.')),
+  }),
+  'linkedin': link('Dec 12 10:00', 'https://www.linkedin.com/'),
+  'projects': dir('Dec 18 23:51', {
+    'project-one.md': file('Dec 18 23:51', `<div class="doc"><h1>project-one</h1>
+      <p>[Sample] What it solves, in one sentence. Language, license, status.</p>
+      <p>origin → <a href="https://github.com/" target="_blank" rel="noopener">github.com/…/project-one</a></p></div>`),
+    'project-two.md': file('Sep 09 08:30', `<div class="doc"><h1>project-two</h1><p>[Sample] Another project.</p></div>`),
+  }),
+});
+const TABS = { Home: '/', Bio: '/bio.md', Projects: '/projects', Guitars: '/guitars', Gear: '/gear', Contact: '/contact.md' };
+
+/* ---------- Filesystem ---------- */
+const $ = id => document.getElementById(id);
+const out = $('out'), input = $('input'), screen_ = $('screen');
+let cwd = [], busy = false, skip = null, pushUrl = true;
+const history_ = []; let hpos = 0;
+
+const parse = (p, base = cwd) => {
+  const parts = p === '~' || p.startsWith('~/') || p.startsWith('/') ? [] : [...base];
+  for (const s of p.replace(/^~/, '').split('/')) {
+    if (s === '..') parts.pop(); else if (s && s !== '.') parts.push(s);
+  }
+  return parts;
+};
+const get = parts => parts.reduce((n, s) =>
+  n?.type === 'dir' && Object.hasOwn(n.children, s) ? n.children[s] : undefined, FS);
+const pretty = parts => ['~', ...parts].join('/');
+const same = (a, b) => a.join('/') === b.join('/');
+
+const shortest = parts => {
+  if (cwd.length && same(parts, cwd.slice(0, -1))) return '..';
+  if (parts.length > cwd.length && same(parts.slice(0, cwd.length), cwd)) return parts.slice(cwd.length).join('/');
+  return pretty(parts);
+};
+const commandFor = parts => {
+  const n = get(parts);
+  if (n.type === 'link') return `open ${shortest(parts)}`;
+  if (n.type === 'file') return `cat ${shortest(parts)}`;
+  const ls = parts.length ? 'ls -la' : 'ls -l';
+  if (same(parts, cwd)) return ls;
+  return parts.length ? `cd ${shortest(parts)} && ${ls}` : `cd && ${ls}`;
+};
+
+/* ---------- Salida ---------- */
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const print = node => { out.append(node); return node; };
+const say = text => print(el('div', 'out', text));
+const anchor = (parts, label) => {
+  const n = get(parts), a = el('a', n.type, label);
+  a.href = n.type === 'link' ? n.url : '#/' + parts.join('/');
+  a.dataset.path = '/' + parts.join('/');
+  return a;
+};
+const size = n => n.type === 'dir' ? (Object.keys(n.children).length + 2) * 32 : (n.body ?? n.url).length;
+const ps1 = () => `${USER}@${HOST} ${cwd.length ? cwd.at(-1) : '~'} %`;
+
+function refreshPrompt() {
+  $('ps1').textContent = ps1();
+  $('title').textContent = `${USER} — ${pretty(cwd)} — -zsh`;
+}
+function setUrl(parts) {
+  for (const a of $('tabs').children) {
+    if (a.dataset.path === '/' + (parts[0] ?? '')) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  const h = '#/' + parts.join('/');
+  if (pushUrl && (location.hash || '#/') !== h) history.pushState(null, '', h);
+}
+
+function lsLong(parts, all) {
+  const n = get(parts), rows = [];
+  if (n.type !== 'dir') rows.push([parts, parts.at(-1)]);
+  else {
+    setUrl(parts);
+    if (all) rows.push([parts, '.'], [parts.slice(0, -1), '..']);
+    for (const name of Object.keys(n.children)) rows.push([[...parts, name], name]);
+    say(`total ${rows.length * 8}`);
+  }
+  const t = el('table');
+  for (const [p, name] of rows) {
+    const c = get(p), tr = t.insertRow();
+    const perm = { dir: 'drwxr-xr-x', link: 'lrwxr-xr-x', file: '-rw-r--r--' }[c.type];
+    const links = c.type === 'dir' ? Object.keys(c.children).length + 2 : 1;
+    for (const [cls, v] of [['c-perm', perm], ['c-links num', links], ['c-owner', USER], ['c-group', 'staff'],
+                            ['num', size(c)], ['', c.date]]) {
+      const td = tr.insertCell(); td.className = cls; td.textContent = v;
+    }
+    const td = tr.insertCell(); td.className = 'name';
+    td.append(anchor(p, name));
+    if (c.type === 'link') td.append(el('span', 'dim target', ` -> ${c.url}`));
+  }
+  print(t);
+}
+
+/* ---------- Comandos ---------- */
+const COMMANDS = {
+  ls(args) {
+    const flags = args.filter(a => a.startsWith('-')).join('');
+    const target = args.find(a => !a.startsWith('-')) ?? '.';
+    const p = parse(target), n = get(p);
+    if (!n) return say(`ls: ${target}: No such file or directory`), false;
+    if (flags.includes('l')) return lsLong(p, flags.includes('a'));
+    const row = el('div', 'out');
+    for (const name of n.type === 'dir' ? Object.keys(n.children) : [])
+      row.append(anchor([...p, name], name), '   ');
+    print(row);
+  },
+  cd([target = '~']) {
+    const p = parse(target), n = get(p);
+    if (!n) return say(`cd: no such file or directory: ${target}`), false;
+    if (n.type !== 'dir') return say(`cd: not a directory: ${target}`), false;
+    cwd = p; setUrl(p); refreshPrompt();
+  },
+  cat(args) {
+    if (!args.length) return say('usage: cat file ...'), false;
+    for (const target of args) {
+      const p = parse(target), n = get(p);
+      if (!n) return say(`cat: ${target}: No such file or directory`), false;
+      if (n.type === 'dir') return say(`cat: ${target}: Is a directory`), false;
+      if (n.type === 'link') { say(n.url); continue; }
+      const d = el('div', 'out'); d.innerHTML = n.body; print(d); setUrl(p);
+      const up = p.slice(0, -1), foot = el('div', 'foot');
+      const add = (label, to, text) => { const x = el('span', '', label + ' '); x.append(anchor(to, text)); foot.append(x); };
+      add('back:', up, pretty(up));
+      const files = Object.entries(get(up).children).filter(([, c]) => c.type === 'file').map(([k]) => k);
+      const i = files.indexOf(p.at(-1));
+      if (up.length && i > 0) add('prev:', [...up, files[i - 1]], files[i - 1]);
+      if (up.length && i < files.length - 1) add('next:', [...up, files[i + 1]], files[i + 1]);
+      print(foot);
+    }
+  },
+  open([target]) {
+    if (!target) return say('usage: open file'), false;
+    const p = parse(target), n = get(p);
+    if (!n) return say(`The file ${target} does not exist.`), false;
+    if (n.type !== 'link') return execute(commandFor(p));
+    const w = window.open(n.url, '_blank');
+    if (w) { w.opener = null; return; }
+    const d = el('div', 'out', 'Your browser blocked the window: ');
+    const a = el('a', '', n.url); a.href = n.url; a.target = '_blank'; a.rel = 'noopener';
+    d.append(a); print(d);
+  },
+  pwd() { say(['/Users', USER, ...cwd].join('/')); },
+  whoami() { say(USER); },
+  echo(args) { say(args.join(' ')); },
+  history() { history_.forEach((h, i) => say(`${String(i + 1).padStart(5)}  ${h}`)); },
+  clear() { out.replaceChildren(); },
+  help() { say('Commands: ' + Object.keys(COMMANDS).join(', ') + '. Tab completes, ↑ repeats. Or just click any name.'); },
+  sudo() { say(`${USER} is not in the sudoers file.`); return false; },
+};
+
+function execute(line) {
+  for (const part of line.split('&&')) {
+    const [cmd, ...args] = part.trim().split(/\s+/);
+    if (!cmd) continue;
+    if (!Object.hasOwn(COMMANDS, cmd)) { say(`zsh: command not found: ${cmd}`); return false; }
+    if (COMMANDS[cmd](args) === false) return false;
+  }
+}
+
+function submit(line, clear = false) {
+  const isClear = line.trim() === 'clear';
+  if (clear) out.replaceChildren();
+  const echo = el('div', 'echo');
+  echo.append(el('span', 'ps1', ps1()), el('span', 'cmd', line));
+  print(echo);
+  if (line.trim()) { history_.push(line); hpos = history_.length; }
+  execute(line);
+  input.value = ''; drawCursor();
+  // Si la salida es larga queda el comando arriba; si es corta, el scroll se clava al final.
+  screen_.scrollTop = isClear ? 0 : echo.offsetTop - 10;
+}
+
+/* ---------- Cursor de bloque ---------- */
+const drawCursor = () => {
+  const col = document.activeElement === input ? input.selectionStart : input.value.length;
+  $('cursor').style.setProperty('--col', col);
+  $('cursor').style.marginLeft = -input.scrollLeft + 'px';
+};
+for (const ev of ['input', 'keyup', 'focus', 'blur', 'click', 'scroll']) input.addEventListener(ev, drawCursor);
+document.addEventListener('selectionchange', drawCursor);
+
+/* ---------- Animación de tipeo ---------- */
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const wait = ms => new Promise(res => {
+  const t = setTimeout(res, ms);
+  skip = () => { clearTimeout(t); skip = () => {}; res(); };
+});
+async function run(line, { animate = true, clear = true } = {}) {
+  if (busy) return;
+  busy = true;
+  if (animate && !reduced.matches) {
+    let skipped = false;
+    const step = Math.min(45, 650 / line.length);
+    input.value = '';
+    for (const ch of line) {
+      input.value += ch; drawCursor();
+      const ms = step * (0.6 + Math.random() * 0.8);
+      if (!skipped) { const t0 = performance.now(); await wait(ms); skipped = performance.now() - t0 < ms - 4; }
+    }
+    if (!skipped) await wait(140);
+  }
+  // 'open' sale del sitio: no borra el listado que se está mirando.
+  submit(line, clear && !line.startsWith('open '));
+  skip = null; busy = false;
+}
+
+/* ---------- Eventos ---------- */
+const focusInput = () => { if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true }); };
+
+document.addEventListener('click', e => {
+  if (busy) { e.preventDefault(); skip?.(); return; }
+  const a = e.target.closest('a[data-path]');
+  if (a) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // abrir en otra pestaña sigue andando
+    e.preventDefault();
+    run(commandFor(parse(a.dataset.path))).then(focusInput);
+  } else if (e.target.closest('.screen') && !String(getSelection())) focusInput();
+});
+$('form').addEventListener('submit', e => { e.preventDefault(); if (!busy) submit(input.value); });
+input.addEventListener('keydown', e => {
+  if (busy) { e.preventDefault(); skip?.(); return; }
+  if (e.key === 'ArrowUp' && hpos > 0) { e.preventDefault(); input.value = history_[--hpos]; }
+  else if (e.key === 'ArrowDown' && hpos < history_.length) { e.preventDefault(); input.value = history_[++hpos] ?? ''; }
+  else if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); out.replaceChildren(); }
+  else if (e.key === 'Tab' && input.value && !e.shiftKey) {
+    e.preventDefault();
+    const m = input.value.match(/^(.*\s)?(\S*)$/), head = m[1] ?? '', word = m[2];
+    const cut = word.lastIndexOf('/') + 1, node = get(parse(word.slice(0, cut) || '.'));
+    const pool = head.trim() ? Object.keys(node?.children ?? {}) : Object.keys(COMMANDS);
+    const hits = pool.filter(n => n.startsWith(word.slice(cut)));
+    if (hits.length === 1) {
+      const isDir = head.trim() && node.children[hits[0]].type === 'dir';
+      input.value = head + word.slice(0, cut) + hits[0] + (isDir ? '/' : ' ');
+    }
+  }
+});
+addEventListener('popstate', async () => {
+  const p = parse('/' + decodeURIComponent(location.hash.replace(/^#\/?/, '')));
+  if (!get(p)) return;
+  pushUrl = false;
+  while (busy) { skip?.(); await new Promise(r => setTimeout(r, 10)); }
+  run(commandFor(p), { animate: false }).then(() => { pushUrl = true; });
+});
+
+/* ---------- Arranque ---------- */
+for (const [label, path] of Object.entries(TABS)) {
+  const a = el('a', '', label); a.href = '#' + path; a.dataset.path = path; $('tabs').append(a);
+}
+refreshPrompt();
+say('Last login: Wed Dec 30 20:38:11 on ttys001');
+print(el('div', 'dim', 'Click any name to open it, or type help.'));
+const start = parse('/' + decodeURIComponent(location.hash.replace(/^#\/?/, '')));
+focusInput();
+run(commandFor(get(start) && get(start).type !== 'link' ? start : []), { clear: false });
+</script>
+</body>
+</html>
