@@ -72,6 +72,49 @@ function showPhoto(a: HTMLAnchorElement) {
   photo.showModal();
 }
 
+/* ---------- Efecto de la película Sneakers, como py-sneakers ---------- */
+// Sin signos que permitan cortar la línea: el texto no se mueve mientras cambia.
+const CIPHER = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghkmnopqrstuvxyz0123456789#&*+=<>@~^ßøæµ';
+/** El texto aparece cifrado y se descifra letra por letra. Un clic o una tecla lo termina. */
+async function decrypt(els: Element[]) {
+  if (reduced.matches) return;
+  const texts: Text[] = [];
+  for (const el of els) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) texts.push(walker.currentNode as Text);
+  }
+  const chars: { span: HTMLElement; char: string; at: number }[] = [];
+  const restore = texts.filter(t => t.data.trim()).map(text => {
+    const box = document.createElement('span');
+    for (const char of text.data) {
+      if (/\s/.test(char)) { box.append(char); continue; }
+      const span = document.createElement('span');
+      span.className = 'cipher';
+      box.append(span);
+      chars.push({ span, char, at: 900 + Math.random() * 1900 });
+    }
+    text.replaceWith(box);
+    return () => box.replaceWith(text);
+  });
+  out.setAttribute('aria-busy', 'true');
+  html.classList.add('running');
+  const start = performance.now();
+  let left = chars;
+  for (let skipped = false; left.length && !skipped; skipped = await wait(45)) {
+    const now = performance.now() - start;
+    left = left.filter(({ span, char, at }) => {
+      const done = now >= at;
+      span.textContent = done ? char : CIPHER[Math.floor(Math.random() * CIPHER.length)];
+      if (done) span.className = '';
+      return !done;
+    });
+  }
+  skip = undefined;
+  for (const r of restore) r();
+  html.classList.remove('running');
+  out.removeAttribute('aria-busy');
+}
+
 /* ---------- Contenido: cada archivo es una página real; se trae y se inserta ---------- */
 const cache = new Map<string, Promise<Document>>();
 function load(href: string) {
@@ -160,6 +203,7 @@ const COMMANDS: Record<string, (args: string[]) => Result> = {
   history: () => past.forEach((h, i) => print(`${String(i + 1).padStart(5)}  ${h}`, 'out pre')),
   clear: () => out.replaceChildren(),
   help: () => print(`Commands: ${Object.keys(COMMANDS).join(', ')}. Tab completes, ↑ repeats. Or just click any name.`),
+  'py-sneakers': () => fail('usage: command | py-sneakers'),
   sudo: () => fail(`${USER} is not in the sudoers file.`),
 };
 
@@ -177,21 +221,37 @@ async function runFile(target: string) {
   }
 }
 
-async function execute(line: string): Promise<boolean> {
+async function execute(line: string, effect = true): Promise<boolean> {
   for (const part of line.split('&&')) {
-    const [cmd, ...args] = part.trim().split(/\s+/);
-    if (!cmd) continue;
+    const [first, ...pipes] = part.split('|').map(s => s.trim());
+    const [cmd, ...args] = first.split(/\s+/);
+    if (!cmd && !pipes.length) continue;
+    if (!cmd || pipes.includes('')) return fail("zsh: parse error near `|'");
+    // El único programa que recibe un pipe es py-sneakers.
+    const unknown = pipes.find(p => p !== 'py-sneakers');
+    if (unknown) return fail(`zsh: command not found: ${unknown.split(/\s+/)[0]}`);
+    const printed = out.childElementCount;
     if (cmd.includes('/')) {
       if ((await runFile(cmd)) === false) return false;
-      continue;
+    } else {
+      if (!Object.hasOwn(COMMANDS, cmd)) return fail(`zsh: command not found: ${cmd}`);
+      if ((await COMMANDS[cmd](args)) === false) return false;
     }
-    if (!Object.hasOwn(COMMANDS, cmd)) return fail(`zsh: command not found: ${cmd}`);
-    if ((await COMMANDS[cmd](args)) === false) return false;
+    if (pipes.length && effect) {
+      scrollToLast();
+      await decrypt([...out.children].slice(printed));
+    }
   }
   return true;
 }
 
-async function submit(line: string, clear = false) {
+/** Salida larga: queda el comando arriba. Corta: el scroll se clava al final. */
+function scrollToLast() {
+  const echo = [...out.querySelectorAll<HTMLElement>('.echo')].at(-1);
+  screenEl.scrollTop = echo ? echo.offsetTop - 10 : 0;
+}
+
+async function submit(line: string, clear = false, effect = true) {
   if (clear) out.replaceChildren();
   const echo = document.createElement('div');
   echo.className = 'echo';
@@ -205,9 +265,8 @@ async function submit(line: string, clear = false) {
   input.value = '';
   drawCursor();
   if (line.trim()) pos = past.push(line);
-  await execute(line);
-  // Salida larga: queda el comando arriba. Corta: el scroll se clava al final.
-  screenEl.scrollTop = echo.isConnected ? echo.offsetTop - 10 : 0;
+  await execute(line, effect);
+  scrollToLast();
 }
 
 /* ---------- Tipeo ---------- */
@@ -232,7 +291,7 @@ async function run(line: string, animate = true) {
   try {
     if (animate && !reduced.matches) await type(line, t => { input.value = t; drawCursor(); });
     skip = undefined;
-    await submit(line, !line.startsWith('open '));
+    await submit(line, !line.startsWith('open '), animate);
   } finally {
     busy = false;
   }
@@ -252,8 +311,15 @@ const focusInput = () => { if (viewer.hidden && matchMedia('(pointer: fine)').ma
 /* ---------- Eventos ---------- */
 document.addEventListener('click', e => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  if (busy) { e.preventDefault(); skip?.(); return; }
   const target = e.target as Element;
+  if (busy) {
+    e.preventDefault();
+    // Mientras se descifra, un link corta el efecto y además navega.
+    const link = html.classList.contains('running') && target.closest('a');
+    skip?.();
+    if (link) setTimeout(() => { if (!busy) link.click(); }, 30);
+    return;
+  }
   if (target.closest('#photo')) return photo.close();
   const thumb = target.closest<HTMLAnchorElement>('a[data-photo]');
   if (thumb) { e.preventDefault(); return showPhoto(thumb); }
@@ -347,7 +413,10 @@ if (html.classList.contains('booting')) {
   html.classList.add('typing');
   await type(line, t => { cmd.textContent = t; });
   skip = undefined;
+  const text = out.querySelector<HTMLElement>('.live > .doc');
+  const effect = text && decrypt([text]);
   html.classList.remove('booting', 'typing');
+  await effect;
   busy = false;
 }
 if (!viewer.hidden) $('paper').focus({ preventScroll: true });

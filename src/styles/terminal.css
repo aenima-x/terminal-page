@@ -69,6 +69,9 @@ input:focus + .cursor { border: 0; background: var(--dim); opacity: .75; }
 a { color: var(--link); text-underline-offset: 3px; }
 a.dir { color: var(--dir); font-weight: 700; }
 a.file { color: var(--fg); }
+/* Letras todavía cifradas en ./whoami; el prompt vuelve cuando termina. */
+.cipher { color: var(--key); }
+.running .prompt { opacity: 0; }
 a.exec { color: #ff8078; }
 a:hover { background: var(--hover); }
 a:focus-visible { outline: 2px solid var(--dir); outline-offset: 1px; }

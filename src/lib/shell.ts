@@ -38,7 +38,7 @@ function shortest(path: Path, cwd: Path) {
 
 /** El comando que se tipea al hacer click en algo. */
 export function commandFor(node: Node, path: Path, cwd: Path): string {
-  if (node.type === 'exec') return shortest(path, cwd).replace(/^(?!~)/, './');
+  if (node.type === 'exec') return `${shortest(path, cwd).replace(/^(?!~)/, './')} | py-sneakers`;
   if (node.type !== 'dir') return `open ${shortest(path, cwd)}`;
   const ls = path.length ? 'ls -la' : 'ls -l';
   if (same(path, cwd)) return ls;
