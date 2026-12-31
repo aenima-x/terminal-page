@@ -62,13 +62,14 @@ input:focus + .cursor { border: 0; background: var(--dim); opacity: .75; }
 .out { overflow-wrap: anywhere; }
 .doc { padding: .5em 0 .25em; }
 .doc h1, .doc h2 { font: inherit; font-weight: 700; margin: 0 0 .5em; }
-.doc h1::before { content: "# "; color: var(--dim); }
+.doc:not(.out) h1::before { content: "# "; color: var(--dim); }
 .doc h2::before { content: "## "; color: var(--dim); }
 .dim { color: var(--dim); }
 
 a { color: var(--link); text-underline-offset: 3px; }
 a.dir { color: var(--dir); font-weight: 700; }
 a.file { color: var(--fg); }
+a.exec { color: #ff8078; }
 a:hover { background: var(--hover); }
 a:focus-visible { outline: 2px solid var(--dir); outline-offset: 1px; }
 
@@ -82,9 +83,8 @@ a { text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
 a:hover { text-decoration-color: currentColor; }
 
 .fetch { display: flex; gap: 4ch; align-items: flex-start; flex-wrap: wrap; padding: .75em 0; }
-.photos { margin: 0; width: min(300px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.photos > * { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 3px; }
-.photos > :first-child { grid-column: 1 / -1; aspect-ratio: 4 / 5; }
+.photos { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.photos > .ph { width: 170px; aspect-ratio: 1 / 2; }
 .ph { display: grid; place-items: center; border: 1px dashed var(--dim); color: var(--dim); text-align: center; }
 .fetch dl { margin: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 1ch; }
 .fetch dt { color: var(--key); font-weight: 700; }
@@ -110,7 +110,18 @@ a:hover { text-decoration-color: currentColor; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ls { display: flex; flex-wrap: wrap; gap: 0 3ch; }
 .doc ul, .doc ol { margin: 0 0 1em; padding-left: 3ch; }
-.photos img { height: auto; display: block; }
+/* Miniaturas: al hacer clic se abre la foto grande. */
+.photos img { width: auto; height: auto; max-width: 100%; max-height: 340px; display: block; border-radius: 3px; }
+[data-photo] { display: inline-block; cursor: zoom-in; }
+[data-photo]:hover img { filter: brightness(1.12); }
+.photo { max-width: none; max-height: none; width: 100%; height: 100%; border: 0; padding: 20px; background: none; cursor: zoom-out; }
+.photo[open] { display: grid; place-items: center; }
+.photo::backdrop { background: rgb(0 0 0 / .85); }
+.photo img { max-width: calc(100vw - 40px); max-height: calc(100dvh - 40px); border-radius: 4px; }
+.photo button {
+  position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: rgb(60 60 64 / .8); color: #fff; font: 26px/1 -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer;
+}
 
 /* Sin JavaScript no hay prompt para escribir. */
 html:not(.js) :is(.prompt input, .js-only) { display: none; }
@@ -128,6 +139,7 @@ html:not(.js) :is(.prompt input, .js-only) { display: none; }
 .doc strong { color: var(--key); }
 /* Imágenes puestas dentro del texto de un .md */
 .doc p img { display: block; max-width: 100%; max-height: 520px; width: auto; height: auto; border-radius: 3px; }
+.doc p [data-photo] img { max-height: 340px; }
 
 /* ---------- Visor: ventana de lectura sobre la terminal ---------- */
 .desk { position: relative; width: min(920px, 100%); height: min(720px, 100%); }
@@ -142,11 +154,11 @@ html:not(.js) :is(.prompt input, .js-only) { display: none; }
   display: flex; flex-direction: column; overflow: hidden;
   border-radius: 11px; background: #1e1e20; color: #e4e4e6;
   box-shadow: 0 0 0 1px #000, inset 0 0 0 1px rgb(255 255 255 / .1), 0 26px 70px rgb(0 0 0 / .7);
-  font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
+  font: 15px/1.65 "JetBrains Mono Variable", "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
 .viewer[hidden] { display: none; }
 .viewer.zoomed { inset: var(--y) var(--x); }
-.zoomed :is(.doc, .foot) { width: 100%; max-width: 66ch; margin-inline: auto; }
+.zoomed :is(.doc, .foot) { width: 100%; max-width: 78ch; margin-inline: auto; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.booting) .viewer { animation: open-window .16s ease-out; }
   @keyframes open-window { from { opacity: 0; transform: scale(.96); } }
@@ -165,7 +177,7 @@ html:not(.js) :is(.prompt input, .js-only) { display: none; }
 .viewer .lights:hover a::after, .viewer .lights a:focus-visible::after { opacity: 1; }
 .paper { flex: 1; min-height: 0; overflow-y: auto; padding: 34px 44px 28px; outline: 0; }
 .paper:focus-visible { box-shadow: inset 0 0 0 1px #6b6b70; }
-.paper .doc { padding: 0; max-width: 66ch; overflow-wrap: anywhere; }
+.paper .doc { padding: 0; max-width: 78ch; overflow-wrap: anywhere; }
 .paper h1, .paper h2, .paper h3 { font: inherit; font-weight: 700; line-height: 1.25; text-wrap: balance; }
 .paper h1 { font-size: 1.85em; margin: 0 0 .7em; }
 .paper h2 { font-size: 1.3em; margin: 1.7em 0 .5em; }
@@ -174,12 +186,34 @@ html:not(.js) :is(.prompt input, .js-only) { display: none; }
 .paper p { margin: 0 0 1.05em; }
 .paper :is(ul, ol) { padding-left: 1.4em; }
 .paper a { color: var(--dir); }
+/* Una lista cuyos ítems empiezan con una foto se muestra como grilla. */
+.paper ul:has(> li > :is(img, [data-photo]):first-child) {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 20px; padding: 0; list-style: none;
+}
+.paper li > :is(img, [data-photo]):first-child { display: block; margin-bottom: .5em; }
+.paper li > :is(img, [data-photo]), .paper li > [data-photo] img { width: 100%; height: auto; }
+.paper li:has(> :is(img, [data-photo]):first-child) { font-size: .92em; line-height: 1.45; }
+.paper li:has(> :is(img, [data-photo]):first-child) strong { display: block; }
+/* Borde blanco fino en las fotos. */
+.paper .doc img {
+  box-sizing: border-box; border: 2px solid #fff; border-radius: 6px; box-shadow: 0 6px 18px rgb(0 0 0 / .4);
+}
+/* Foto que abre el documento: a todo el ancho. */
+.paper h1 + p > [data-photo]:only-child { display: block; }
+.paper h1 + p > [data-photo]:only-child img { width: 100%; max-height: none; }
+/* <div class="side"> en un .md: foto a la izquierda, texto a la derecha. */
+.side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.side > p { margin: 0; }
+.side [data-photo] { display: block; }
+.doc .side > p :is(img, [data-photo] img) { width: 100%; max-height: none; }
+.side > div > :first-child, .side > ul { margin-top: 0; }
 .paper blockquote { margin: 0 0 1.05em; padding-left: 1em; border-left: 3px solid #4a4a4e; color: #b4b4b8; }
-.paper :is(code, pre) { font: .87em/1.55 "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; }
+.paper :is(code, pre) { font: inherit; font-size: .95em; }
 .paper :not(pre) > code { padding: .12em .35em; border-radius: 4px; background: #303034; }
 .paper pre { margin: 0 0 1.2em; padding: 14px 16px; border-radius: 6px; overflow-x: auto; overflow-wrap: normal; }
 .paper table { display: block; overflow-x: auto; margin: 0 0 1.2em; font-size: .92em; overflow-wrap: normal; }
 .paper :is(th, td) { padding: .45em 1.4em .45em 0; text-align: left; line-height: 1.5; border-bottom: 1px solid #3a3a3e; }
+.paper td { white-space: normal; }
 .paper th { color: var(--key); font-weight: 600; white-space: nowrap; }
 .paper .fetch { gap: 28px; padding: 0 0 1.3em; }
 .paper .fetch dl { column-gap: 1.2em; }
@@ -196,6 +230,7 @@ html:not(.js) #zoom { display: none; }
   .viewer .lights a::before { inset: -14px; }
   .viewer .lights a::after { opacity: 1; font-size: 14px; }
   .paper { padding: 24px 20px; }
+  .side { grid-template-columns: 1fr; gap: 18px; }
 }
 
 /* Fondo de escritorio. En el celular la ventana ocupa todo y no hace falta bajarlo. */

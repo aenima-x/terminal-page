@@ -9,6 +9,8 @@ const files = defineCollection({
     title: z.string(),
     date: z.coerce.date(),
     description: z.string().optional(),
+    /** Ejecutable: se lista sin .md, se corre con ./nombre y su texto sale en la terminal. */
+    exec: z.boolean().default(false),
     specs: z.record(z.string(), z.coerce.string()).optional(),
     photos: z.array(z.object({ src: image(), alt: z.string() })).default([]),
   }),

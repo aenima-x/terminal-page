@@ -1,4 +1,6 @@
 ---
+import '@fontsource-variable/jetbrains-mono/wght.css';
+import '@fontsource-variable/jetbrains-mono/wght-italic.css';
 import '../styles/terminal.css';
 import { DESCRIPTION, TABS, USER } from '../site';
 import { type Path, get, ps1, toPath, windowTitle } from '../lib/shell';
@@ -21,6 +23,9 @@ const fullTitle = title ? `${title} — ${USER}` : USER;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    {path && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
+    {path && <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site)} />}
+    <meta property="og:type" content="website" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta name="theme-color" content="#3a3a3c" />
@@ -59,6 +64,7 @@ const fullTitle = title ? `${title} — ${USER}` : USER;
     </main>
     <section class="viewer" id="viewer" aria-label="Document" hidden={!before}><slot name="viewer" /></section>
     </div>
+    <dialog class="photo" id="photo" aria-label="Photo"><img alt="" /><button type="button" aria-label="Close photo">×</button></dialog>
     <script is:inline type="application/json" id="fs" set:html={JSON.stringify({ root, cwd }).replace(/</g, '\\u003c')} />
     <script>import '../scripts/terminal';</script>
   </body>

@@ -1,5 +1,5 @@
 /** Arma el filesystem a partir de content/ y de los links de site.ts. */
-import { getCollection } from 'astro:content';
+import { type CollectionEntry, getCollection } from 'astro:content';
 import { LINKS } from '../site';
 import { type Dir, type Node, toPath } from './shell';
 
@@ -12,6 +12,9 @@ function lsDate(d: Date) {
   return Date.now() - d.getTime() > HALF_YEAR
     ? `${day}  ${d.getUTCFullYear()}` : `${day} ${d.toISOString().slice(11, 16)}`;
 }
+
+/** El nombre que se ve en la terminal: los ejecutables van sin .md. */
+export const nameOf = (f: CollectionEntry<'files'>) => (f.data.exec ? f.id.replace(/\.md$/, '') : f.id);
 
 export async function buildTree(): Promise<Dir> {
   const newDir = (href: string): Dir => ({ type: 'dir', date: '', href, children: {} });
@@ -30,8 +33,8 @@ export async function buildTree(): Promise<Dir> {
   };
 
   for (const f of await getCollection('files')) {
-    add(toPath(f.id), f.data.date, date => ({
-      type: 'file', date, size: new TextEncoder().encode(f.body ?? '').length,
+    add(toPath(nameOf(f)), f.data.date, date => ({
+      type: f.data.exec ? 'exec' : 'file', date, size: new TextEncoder().encode(f.body ?? '').length,
       href: `/${f.id.replace(/\.md$/, '')}/`,
     }));
   }

@@ -1,7 +1,7 @@
 /** Filesystem y salida de comandos. Lo comparten el build (Astro) y el navegador. */
 import { HOST, USER } from '../site';
 
-export type Leaf = { type: 'file' | 'link'; size: number; date: string; href: string };
+export type Leaf = { type: 'file' | 'exec' | 'link'; size: number; date: string; href: string };
 export type Dir = { type: 'dir'; date: string; href: string; children: Record<string, Node> };
 export type Node = Leaf | Dir;
 export type Path = string[];
@@ -14,7 +14,7 @@ export const pretty = (p: Path) => ['~', ...p].join('/');
 export const ps1 = (cwd: Path) => `${USER}@${HOST} ${cwd.at(-1) ?? '~'} %`;
 export const windowTitle = (cwd: Path) => `${USER} — ${pretty(cwd)} — -zsh`;
 
-/** Resuelve lo que escribe el usuario ("..", "~/bio.md") contra el directorio actual. */
+/** Resuelve lo que escribe el usuario ("..", "~/contact.md") contra el directorio actual. */
 export function resolve(input: string, cwd: Path): Path {
   const out = /^[~/]/.test(input) ? [] : [...cwd];
   for (const s of input.replace(/^~/, '').split('/')) {
@@ -38,6 +38,7 @@ function shortest(path: Path, cwd: Path) {
 
 /** El comando que se tipea al hacer click en algo. */
 export function commandFor(node: Node, path: Path, cwd: Path): string {
+  if (node.type === 'exec') return shortest(path, cwd).replace(/^(?!~)/, './');
   if (node.type !== 'dir') return `open ${shortest(path, cwd)}`;
   const ls = path.length ? 'ls -la' : 'ls -l';
   if (same(path, cwd)) return ls;
@@ -64,7 +65,7 @@ export function lsLong(root: Dir, path: Path, all: boolean): string {
   const rows = rowsOf(node, path, root, all).map(([n, p, name]) => {
     const isDir = n.type === 'dir';
     const entries = isDir ? Object.keys(n.children).length + 2 : 1;
-    const perm = { dir: 'drwxr-xr-x', link: 'lrwxr-xr-x', file: '-rw-r--r--' }[n.type];
+    const perm = { dir: 'drwxr-xr-x', link: 'lrwxr-xr-x', file: '-rw-r--r--', exec: '-rwxr-xr-x' }[n.type];
     const target = n.type === 'link' ? `<span class="dim target"> -&gt; ${esc(n.href.replace(/^https?:\/\/(www\.)?|\/$/g, ''))}</span>` : '';
     return `<tr><td class="c-perm">${perm}</td><td class="c-links num">${entries}</td>` +
       `<td class="c-owner">${USER}</td><td class="c-group">staff</td>` +

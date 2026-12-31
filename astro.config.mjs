@@ -1,6 +1,6 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  // site: 'https://…',  // completar cuando haya dominio
+  site: 'https://me.aenima-x.com.ar',
   trailingSlash: 'always',
 });

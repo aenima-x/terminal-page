@@ -9,6 +9,8 @@ const boot = JSON.parse($('fs').textContent!) as { root: Dir; cwd: Path };
 const root = boot.root;
 
 let cwd = boot.cwd;
+/** Lo que muestra la terminal, detrás del visor: un directorio o un ejecutable. */
+let at = cwd;
 let busy = false;
 let pushUrl = true;
 let skip: (() => void) | undefined;
@@ -40,11 +42,34 @@ function visit(path: Path) {
   }
   showTab();
   const { href, type } = get(root, path)!;
-  if (type === 'dir') {
+  if (type !== 'file') {
+    at = path;
     viewer.hidden = true;
     document.title = path.length ? `${path.at(-1)} — ${USER}` : USER;
   }
   if (pushUrl && location.pathname !== href) history.pushState(null, '', href);
+}
+
+/* ---------- Fotos: miniatura que se amplía ---------- */
+const photo = $<HTMLDialogElement>('photo');
+/** Las imágenes sueltas de un .md no traen link propio: se les agrega. */
+function linkPhotos<T extends ParentNode>(scope: T) {
+  for (const img of scope.querySelectorAll('.doc img')) {
+    if (img.closest('a')) continue;
+    const a = document.createElement('a');
+    a.href = img.getAttribute('src')!;
+    a.dataset.photo = '';
+    img.replaceWith(a);
+    a.append(img);
+  }
+  return scope;
+}
+function showPhoto(a: HTMLAnchorElement) {
+  const img = photo.querySelector('img')!;
+  img.removeAttribute('src'); // que no se vea la anterior mientras baja
+  img.src = a.href;
+  img.alt = a.querySelector('img')?.alt ?? '';
+  photo.showModal();
 }
 
 /* ---------- Contenido: cada archivo es una página real; se trae y se inserta ---------- */
@@ -54,7 +79,7 @@ function load(href: string) {
   if (!p) {
     p = fetch(href).then(async r => {
       if (!r.ok) throw new Error(String(r.status));
-      return new DOMParser().parseFromString(await r.text(), 'text/html');
+      return linkPhotos(new DOMParser().parseFromString(await r.text(), 'text/html'));
     });
     p.catch(() => cache.delete(href));
     cache.set(href, p);
@@ -71,9 +96,9 @@ async function view(path: Path) {
   visit(path);
   $('paper').focus({ preventScroll: true });
 }
-/** Al cerrar se vuelve a la terminal, en el directorio donde estaba. */
+/** Al cerrar se vuelve a la terminal, a lo que estaba mostrando. */
 function closeViewer() {
-  visit(cwd);
+  visit(at);
   focusInput();
 }
 
@@ -106,7 +131,7 @@ const COMMANDS: Record<string, (args: string[]) => Result> = {
       if (node.type === 'link') { print(node.href); continue; }
       try {
         const doc = await load(node.href);
-        print(document.importNode(doc.querySelector('#viewer .doc')!, true));
+        print(document.importNode(doc.querySelector('.doc')!, true));
       } catch {
         return fail(`cat: ${target}: Network is unreachable`);
       }
@@ -116,7 +141,7 @@ const COMMANDS: Record<string, (args: string[]) => Result> = {
     if (!target) return fail('usage: open file');
     const path = resolve(target, cwd), node = get(root, path);
     if (!node) return fail(`The file ${target} does not exist.`);
-    if (node.type === 'dir') return execute(commandFor(node, path, cwd));
+    if (node.type === 'dir' || node.type === 'exec') return execute(commandFor(node, path, cwd));
     if (node.type === 'file') {
       try { return await view(path); } catch { return fail(`open: ${target}: Network is unreachable`); }
     }
@@ -138,10 +163,28 @@ const COMMANDS: Record<string, (args: string[]) => Result> = {
   sudo: () => fail(`${USER} is not in the sudoers file.`),
 };
 
+/** ./programa */
+async function runFile(target: string) {
+  const path = resolve(target, cwd), node = get(root, path);
+  if (!node) return fail(`zsh: no such file or directory: ${target}`);
+  if (node.type !== 'exec') return fail(`zsh: permission denied: ${target}`);
+  try {
+    const doc = await load(node.href);
+    print(document.importNode(doc.querySelector('.doc')!, true));
+    visit(path);
+  } catch {
+    return fail(`${target}: Network is unreachable`);
+  }
+}
+
 async function execute(line: string): Promise<boolean> {
   for (const part of line.split('&&')) {
     const [cmd, ...args] = part.trim().split(/\s+/);
     if (!cmd) continue;
+    if (cmd.includes('/')) {
+      if ((await runFile(cmd)) === false) return false;
+      continue;
+    }
     if (!Object.hasOwn(COMMANDS, cmd)) return fail(`zsh: command not found: ${cmd}`);
     if ((await COMMANDS[cmd](args)) === false) return false;
   }
@@ -211,6 +254,9 @@ document.addEventListener('click', e => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   if (busy) { e.preventDefault(); skip?.(); return; }
   const target = e.target as Element;
+  if (target.closest('#photo')) return photo.close();
+  const thumb = target.closest<HTMLAnchorElement>('a[data-photo]');
+  if (thumb) { e.preventDefault(); return showPhoto(thumb); }
   if (target.closest('[data-close]')) { e.preventDefault(); return closeViewer(); }
   if (target.closest('#zoom')) return void viewer.classList.toggle('zoomed');
   // Links externos dentro de un .md: en otra pestaña, para no perder el sitio.
@@ -223,7 +269,7 @@ document.addEventListener('click', e => {
   if (a) {
     e.preventDefault();
     const path = toPath(a.dataset.path!), node = get(root, path)!;
-    if (node.type === 'file') load(node.href).catch(() => {}); // se baja mientras se tipea
+    if (node.type === 'file' || node.type === 'exec') load(node.href).catch(() => {}); // se baja mientras se tipea
     // Desde el visor no se anima: el tipeo quedaría tapado.
     run(commandFor(node, path, cwd), !target.closest('#viewer')).then(focusInput);
   } else if (target.closest('.screen') && !target.closest('a') && !String(getSelection())) {
@@ -231,7 +277,7 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !busy && !viewer.hidden) closeViewer();
+  if (e.key === 'Escape' && !photo.open && !busy && !viewer.hidden) closeViewer();
 });
 
 $('form').addEventListener('submit', async e => {
@@ -246,10 +292,11 @@ function complete() {
   const cut = word.lastIndexOf('/') + 1;
   const dir = get(root, resolve(word.slice(0, cut) || '.', cwd));
   const children = dir?.type === 'dir' ? dir.children : {};
-  const pool = Object.keys(head.trim() ? children : COMMANDS);
+  const files = !!head.trim() || cut > 0;
+  const pool = Object.keys(files ? children : COMMANDS);
   const hits = pool.filter(n => n.startsWith(word.slice(cut)));
   if (hits.length !== 1) return;
-  const isDir = head.trim() && children[hits[0]].type === 'dir';
+  const isDir = files && children[hits[0]].type === 'dir';
   input.value = head + word.slice(0, cut) + hits[0] + (isDir ? '/' : ' ');
   drawCursor();
 }
@@ -266,25 +313,28 @@ function pathOf(href: string, dir = root, path: Path = []): Path | undefined {
   if (dir.href === href) return path;
   for (const [name, n] of Object.entries(dir.children)) {
     const p = [...path, name];
-    if (n.type === 'file' && n.href === href) return p;
+    if (n.type !== 'link' && n.href === href) return p;
     const found = n.type === 'dir' && pathOf(href, n, p);
     if (found) return found;
   }
 }
 addEventListener('popstate', async () => {
+  photo.close();
   const path = pathOf(location.pathname);
   if (!path) return location.reload();
   pushUrl = false;
   while (busy) { skip?.(); await new Promise(r => setTimeout(r, 10)); }
   const node = get(root, path)!;
   if (node.type === 'file') await view(path).catch(() => location.reload());
-  else if (path.join('/') === cwd.join('/')) closeViewer();
+  else if (path.join('/') === at.join('/')) closeViewer();
   else await run(commandFor(node, path, cwd), false);
   pushUrl = true;
 });
 
 /* ---------- Arranque: tipea el comando que ya vino en el HTML ---------- */
 html.classList.add('js');
+linkPhotos(document);
+if (viewer.hidden) at = pathOf(location.pathname) ?? cwd;
 showTab();
 input.value = '';
 drawCursor();
