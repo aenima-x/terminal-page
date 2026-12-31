@@ -302,6 +302,8 @@ function drawCursor() {
   const col = document.activeElement === input ? input.selectionStart ?? 0 : input.value.length;
   $('cursor').style.setProperty('--col', String(col));
   $('cursor').style.marginLeft = `${-input.scrollLeft}px`;
+  // Mientras se escribe queda fijo; vuelve a titilar en la pausa.
+  for (const blink of $('cursor').getAnimations()) blink.currentTime = 0;
 }
 for (const ev of ['input', 'keyup', 'focus', 'blur', 'click', 'scroll']) input.addEventListener(ev, drawCursor);
 document.addEventListener('selectionchange', drawCursor);
@@ -414,7 +416,6 @@ if (viewer.hidden) at = pathOf(location.pathname) ?? cwd;
 showTab();
 input.value = '';
 drawCursor();
-focusInput();
 if (html.classList.contains('booting')) {
   const cmd = out.querySelector<HTMLElement>('.echo.live .cmd')!;
   const line = cmd.textContent!;
@@ -429,6 +430,7 @@ if (html.classList.contains('booting')) {
   await effect;
   busy = false;
 }
-if (!viewer.hidden) $('paper').focus({ preventScroll: true });
+// Recién acá: durante el arranque el prompt está oculto y no puede recibir el foco.
+if (viewer.hidden) focusInput(); else $('paper').focus({ preventScroll: true });
 for (const c of out.querySelectorAll('.echo .cmd')) past.push(c.textContent!);
 pos = past.length;
