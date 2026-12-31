@@ -308,6 +308,16 @@ document.addEventListener('selectionchange', drawCursor);
 // En touch no se enfoca solo: abriría el teclado.
 const focusInput = () => { if (viewer.hidden && matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true }); };
 
+/* ---------- Reloj de la barra de menú: "Thu Dec 31  4:12 PM" ---------- */
+function tick() {
+  const now = new Date();
+  const part = (o: Intl.DateTimeFormatOptions) => now.toLocaleString('en-US', o);
+  const day = `${part({ weekday: 'short' })} ${part({ month: 'short' })} ${now.getDate()}`;
+  $('clock').textContent = `${day}\u2002${part({ hour: 'numeric', minute: '2-digit' })}`;
+  setTimeout(tick, 60_000 - (Date.now() % 60_000));
+}
+tick();
+
 /* ---------- Eventos ---------- */
 document.addEventListener('click', e => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

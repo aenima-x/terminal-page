@@ -2,7 +2,7 @@
   color-scheme: dark;
   --bg: #0c0c0c; --fg: #f2f2f2; --dim: #9a9a9a; --dir: #7db0ff; --link: #e79bf0;
   --key: #7fd992; --hover: #33415c; --bar: #3a3a3c; --bar-fg: #c9c9cc; --edge: #000;
-  --tab: #2a2a2c; --desk: #22303c;
+  --tab: #2a2a2c; --desk: #22303c; --menu: 0px;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -62,7 +62,7 @@ input:focus + .cursor { border: 0; background: var(--dim); opacity: .75; }
 .out { overflow-wrap: anywhere; }
 .doc { padding: .5em 0 .25em; }
 .doc h1, .doc h2 { font: inherit; font-weight: 700; margin: 0 0 .5em; }
-.doc:not(.out) h1::before { content: "# "; color: var(--dim); }
+.doc:where(:not(.out)) h1::before { content: "# "; color: var(--dim); }
 .doc h2::before { content: "## "; color: var(--dim); }
 .dim { color: var(--dim); }
 
@@ -151,7 +151,7 @@ html:not(.js) :is(.prompt input, .js-only) { display: none; }
   /* Alto: casi toda la pantalla (hasta 1100px), sin depender del de la terminal.
      A la izquierda queda asomada la terminal. */
   --gap: 14px;
-  --y: max(50% - 50dvh + var(--gap), 50% - 550px);
+  --y: max(50% - 50dvh + var(--menu) / 2 + var(--gap), 50% - 550px);
   --x: calc(50% - 50vw + var(--gap));
   position: absolute; inset: var(--y) max(var(--x), -70px) var(--y) 11%; z-index: 1;
   display: flex; flex-direction: column; overflow: hidden;
@@ -234,6 +234,22 @@ html:not(.js) #zoom { display: none; }
   .viewer .lights a::after { opacity: 1; font-size: 14px; }
   .paper { padding: 24px 20px; }
   .side { grid-template-columns: 1fr; gap: 18px; }
+}
+
+/* Barra de menú de la Mac: decorativa. En el celular no va, ya tiene la suya. */
+.menubar { display: none; }
+@media (min-width: 681px) {
+  :root { --menu: 28px; }
+  body { padding-top: calc(24px + var(--menu)); }
+  .menubar {
+    position: fixed; inset: 0 0 auto; height: var(--menu); padding: 0 16px;
+    display: flex; align-items: center; gap: 20px; white-space: nowrap; user-select: none; cursor: default;
+    background: rgb(10 16 32 / .45); color: #fff;
+    -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3);
+    font: 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  }
+  .menubar time { margin-left: auto; font-variant-numeric: tabular-nums; }
+  body:has(.viewer:not([hidden])) .app-terminal, body:not(:has(.viewer:not([hidden]))) .app-reader { display: none; }
 }
 
 /* Fondo de escritorio. En el celular la ventana ocupa todo y no hace falta bajarlo. */

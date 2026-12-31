@@ -14,7 +14,7 @@ An SSH bastion with a web admin. People connect over SSH and get a menu with onl
 
 Every session is recorded: admins can watch it live, end it, or replay it later in the browser.
 
-Python, Django, Docker
+Python, Django, Docker · [blackhole.aenima-x.com.ar](https://blackhole.aenima-x.com.ar)
 
 </div>
 </div>
