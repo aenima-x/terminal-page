@@ -4,7 +4,7 @@ import {
 } from '../lib/shell';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const out = $('out'), input = $<HTMLInputElement>('input'), screenEl = $('screen'), html = document.documentElement;
+const out = $('out'), input = $<HTMLInputElement>('input'), screenEl = $('screen'), viewer = $('viewer'), html = document.documentElement;
 const boot = JSON.parse($('fs').textContent!) as { root: Dir; cwd: Path };
 const root = boot.root;
 
@@ -29,13 +29,21 @@ const printHtml = (markup: string) => {
 };
 const fail = (msg: string) => (print(msg), false);
 
+function showTab() {
+  const tabs = $('tabs'), a = tabs.querySelector<HTMLElement>('[aria-current]');
+  if (a) tabs.scrollLeft = a.offsetLeft - (tabs.clientWidth - a.offsetWidth) / 2;
+}
 function visit(path: Path) {
   for (const a of $('tabs').querySelectorAll('a')) {
     if (a.dataset.path === (path[0] ?? '')) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
+  showTab();
   const { href, type } = get(root, path)!;
-  if (type === 'dir') document.title = path.length ? `${path.at(-1)} — ${USER}` : USER;
+  if (type === 'dir') {
+    viewer.hidden = true;
+    document.title = path.length ? `${path.at(-1)} — ${USER}` : USER;
+  }
   if (pushUrl && location.pathname !== href) history.pushState(null, '', href);
 }
 
@@ -52,6 +60,21 @@ function load(href: string) {
     cache.set(href, p);
   }
   return p;
+}
+
+/* ---------- Visor ---------- */
+async function view(path: Path) {
+  const doc = await load(get(root, path)!.href);
+  viewer.replaceChildren(...document.importNode(doc.getElementById('viewer')!, true).childNodes);
+  viewer.hidden = false;
+  document.title = doc.title;
+  visit(path);
+  $('paper').focus({ preventScroll: true });
+}
+/** Al cerrar se vuelve a la terminal, en el directorio donde estaba. */
+function closeViewer() {
+  visit(cwd);
+  focusInput();
 }
 
 /* ---------- Comandos: devuelven false si fallan, y eso corta el && ---------- */
@@ -83,21 +106,20 @@ const COMMANDS: Record<string, (args: string[]) => Result> = {
       if (node.type === 'link') { print(node.href); continue; }
       try {
         const doc = await load(node.href);
-        const result = document.importNode(doc.getElementById('result')!, true);
-        result.removeAttribute('id');
-        print(result);
-        document.title = doc.title;
-        visit(path);
+        print(document.importNode(doc.querySelector('#viewer .doc')!, true));
       } catch {
         return fail(`cat: ${target}: Network is unreachable`);
       }
     }
   },
-  open([target]) {
+  async open([target]) {
     if (!target) return fail('usage: open file');
     const path = resolve(target, cwd), node = get(root, path);
     if (!node) return fail(`The file ${target} does not exist.`);
-    if (node.type !== 'link') return execute(commandFor(node, path, cwd));
+    if (node.type === 'dir') return execute(commandFor(node, path, cwd));
+    if (node.type === 'file') {
+      try { return await view(path); } catch { return fail(`open: ${target}: Network is unreachable`); }
+    }
     const w = window.open(node.href, '_blank');
     if (w) { w.opener = null; return; }
     const a = document.createElement('a');
@@ -160,7 +182,7 @@ async function type(line: string, show: (text: string) => void) {
   await wait(140);
 }
 
-/** Tipea y ejecuta. Limpia la pantalla, salvo en open, que sale del sitio. */
+/** Tipea y ejecuta. Limpia la pantalla, salvo en open, que abre otra ventana. */
 async function run(line: string, animate = true) {
   if (busy) return;
   busy = true;
@@ -182,20 +204,28 @@ function drawCursor() {
 for (const ev of ['input', 'keyup', 'focus', 'blur', 'click', 'scroll']) input.addEventListener(ev, drawCursor);
 document.addEventListener('selectionchange', drawCursor);
 // En touch no se enfoca solo: abriría el teclado.
-const focusInput = () => { if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true }); };
+const focusInput = () => { if (viewer.hidden && matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true }); };
 
 /* ---------- Eventos ---------- */
 document.addEventListener('click', e => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   if (busy) { e.preventDefault(); skip?.(); return; }
   const target = e.target as Element;
+  if (target.closest('[data-close]')) { e.preventDefault(); return closeViewer(); }
+  if (target.closest('#zoom')) return void viewer.classList.toggle('zoomed');
   const a = target.closest<HTMLAnchorElement>('a[data-path]');
   if (a) {
     e.preventDefault();
     const path = toPath(a.dataset.path!), node = get(root, path)!;
     if (node.type === 'file') load(node.href).catch(() => {}); // se baja mientras se tipea
-    run(commandFor(node, path, cwd)).then(focusInput);
-  } else if (target.closest('.screen') && !target.closest('a') && !String(getSelection())) focusInput();
+    // Desde el visor no se anima: el tipeo quedaría tapado.
+    run(commandFor(node, path, cwd), !target.closest('#viewer')).then(focusInput);
+  } else if (target.closest('.screen') && !target.closest('a') && !String(getSelection())) {
+    if (viewer.hidden) focusInput(); else closeViewer();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !busy && !viewer.hidden) closeViewer();
 });
 
 $('form').addEventListener('submit', async e => {
@@ -240,17 +270,21 @@ addEventListener('popstate', async () => {
   if (!path) return location.reload();
   pushUrl = false;
   while (busy) { skip?.(); await new Promise(r => setTimeout(r, 10)); }
-  await run(commandFor(get(root, path)!, path, cwd), false);
+  const node = get(root, path)!;
+  if (node.type === 'file') await view(path).catch(() => location.reload());
+  else if (path.join('/') === cwd.join('/')) closeViewer();
+  else await run(commandFor(node, path, cwd), false);
   pushUrl = true;
 });
 
 /* ---------- Arranque: tipea el comando que ya vino en el HTML ---------- */
 html.classList.add('js');
+showTab();
 input.value = '';
 drawCursor();
 focusInput();
 if (html.classList.contains('booting')) {
-  const cmd = out.querySelector<HTMLElement>('.echo .cmd')!;
+  const cmd = out.querySelector<HTMLElement>('.echo.live .cmd')!;
   const line = cmd.textContent!;
   busy = true;
   cmd.textContent = '';
@@ -260,5 +294,6 @@ if (html.classList.contains('booting')) {
   html.classList.remove('booting', 'typing');
   busy = false;
 }
-past.push(out.querySelector('.echo .cmd')!.textContent!);
+if (!viewer.hidden) $('paper').focus({ preventScroll: true });
+for (const c of out.querySelectorAll('.echo .cmd')) past.push(c.textContent!);
 pos = past.length;

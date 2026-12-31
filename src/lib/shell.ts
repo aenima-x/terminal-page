@@ -38,8 +38,7 @@ function shortest(path: Path, cwd: Path) {
 
 /** El comando que se tipea al hacer click en algo. */
 export function commandFor(node: Node, path: Path, cwd: Path): string {
-  if (node.type === 'link') return `open ${shortest(path, cwd)}`;
-  if (node.type === 'file') return `cat ${shortest(path, cwd)}`;
+  if (node.type !== 'dir') return `open ${shortest(path, cwd)}`;
   const ls = path.length ? 'ls -la' : 'ls -l';
   if (same(path, cwd)) return ls;
   return path.length ? `cd ${shortest(path, cwd)} && ${ls}` : `cd && ${ls}`;
@@ -66,7 +65,7 @@ export function lsLong(root: Dir, path: Path, all: boolean): string {
     const isDir = n.type === 'dir';
     const entries = isDir ? Object.keys(n.children).length + 2 : 1;
     const perm = { dir: 'drwxr-xr-x', link: 'lrwxr-xr-x', file: '-rw-r--r--' }[n.type];
-    const target = n.type === 'link' ? `<span class="dim target"> -&gt; ${esc(n.href)}</span>` : '';
+    const target = n.type === 'link' ? `<span class="dim target"> -&gt; ${esc(n.href.replace(/^https?:\/\/(www\.)?|\/$/g, ''))}</span>` : '';
     return `<tr><td class="c-perm">${perm}</td><td class="c-links num">${entries}</td>` +
       `<td class="c-owner">${USER}</td><td class="c-group">staff</td>` +
       `<td class="num">${isDir ? entries * 32 : n.size}</td><td>${n.date}</td>` +
@@ -76,14 +75,12 @@ export function lsLong(root: Dir, path: Path, all: boolean): string {
   return `${total}<table role="presentation"><tbody>${rows.join('')}</tbody></table>`;
 }
 
-/** back / prev / next al pie de cada archivo. */
-export function footer(root: Dir, path: Path): string {
+/** prev / next al pie del visor. */
+export function siblings(root: Dir, path: Path): string {
   const up = path.slice(0, -1), parent = get(root, up) as Dir;
-  const files = Object.keys(parent.children).filter(k => parent.children[k].type === 'file');
+  const files = up.length ? Object.keys(parent.children).filter(k => parent.children[k].type === 'file') : [];
   const i = files.indexOf(path.at(-1)!);
-  const item = (label: string, p: Path, text: string) => `<span>${label}: ${anchor(get(root, p)!, p, text)}</span>`;
-  const out = [item('back', up, pretty(up))];
-  if (up.length && i > 0) out.push(item('prev', [...up, files[i - 1]], files[i - 1]));
-  if (up.length && i < files.length - 1) out.push(item('next', [...up, files[i + 1]], files[i + 1]));
-  return `<nav class="foot" aria-label="Files">${out.join('')}</nav>`;
+  const item = (label: string, name?: string) =>
+    name ? `<span>${label}: ${anchor(parent.children[name], [...up, name], name)}</span>` : '<span></span>';
+  return files.length > 1 ? item('prev', files[i - 1]) + item('next', files[i + 1]) : '';
 }

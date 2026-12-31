@@ -8,11 +8,12 @@ export const TABS: [label: string, path: string][] = [
   ['Bio', 'bio.md'],
   ['Projects', 'projects'],
   ['Music Gear', 'music-gear'],
+  ['Music & Vinyl Records', 'music-and-vinyl'],
   ['Contact', 'contact.md'],
 ];
 
 /** Links externos: aparecen en el inicio como symlinks. */
 export const LINKS = [
-  { name: 'github', url: 'https://github.com/', date: '2026-12-12T10:00' },
-  { name: 'linkedin', url: 'https://www.linkedin.com/', date: '2026-12-12T10:00' },
+  { name: 'github', url: 'https://github.com/aenima-x', date: '2026-12-12T10:00' },
+  { name: 'linkedin', url: 'https://www.linkedin.com/in/nicolas-rebagliati-698ba613/', date: '2026-12-12T10:00' },
 ];
