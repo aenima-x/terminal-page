@@ -19,6 +19,23 @@ Python, Django, Docker · [blackhole.aenima-x.com.ar](https://blackhole.aenima-x
 </div>
 </div>
 
+## faraday-cli
+
+<div class="side">
+
+![A terminal session creating a workspace and importing scan results with faraday-cli](./photos/faraday-cli.webp)
+
+<div>
+
+The official command line client for [Faraday](https://faradaysec.com), a vulnerability management platform. I created it when I worked there, and the team still maintains it.
+
+It works as an interactive shell or as single commands for scripts: run a security tool, or import its report, and the results go straight to your workspace.
+
+Python · [infobyte/faraday-cli](https://github.com/infobyte/faraday-cli)
+
+</div>
+</div>
+
 ## HX-Effects Editor
 
 <div class="side">
