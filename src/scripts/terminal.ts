@@ -213,6 +213,12 @@ document.addEventListener('click', e => {
   const target = e.target as Element;
   if (target.closest('[data-close]')) { e.preventDefault(); return closeViewer(); }
   if (target.closest('#zoom')) return void viewer.classList.toggle('zoomed');
+  // Links externos dentro de un .md: en otra pestaña, para no perder el sitio.
+  const ext = target.closest('a');
+  if (ext && /^https?:$/.test(ext.protocol) && ext.origin !== location.origin) {
+    ext.target = '_blank';
+    ext.rel = 'noopener';
+  }
   const a = target.closest<HTMLAnchorElement>('a[data-path]');
   if (a) {
     e.preventDefault();
